@@ -316,7 +316,7 @@
         "DisplayName": "Public Address (IP or host name)",
         "Category": "Memento Server:dns",
         "Subcategory": "Server Options:tune:3",
-        "Description": "If you want to enter your IP for external connections, you can enter it here. Otherwise, the autodetect function below can likely do it for you automatically. Leave empty to let the server auto-detect it. Default: empty (auto). [S_Address]",
+        "Description": "If you want to enter your IP for external connections, you can enter it here. Otherwise, the autodetect function below can likely do it for you automatically. Sent to players connecting from the internet. Leave empty to let the server auto-detect it. Players on your own network get 'LAN Address' instead, when that is set. Default: empty (auto). [S_Address]",
         "Keywords": "Address,S_Address,address,host,name,public",
         "FieldName": "S_Address",
         "InputType": "text",
@@ -356,6 +356,36 @@
             "False": "false",
             "True": "true"
         }
+    },
+    {
+        "DisplayName": "LAN Address",
+        "Category": "Memento Server:dns",
+        "Subcategory": "Server Options:tune:3",
+        "Description": "After login, the UO client reconnects to the game server at the address the shard list gives it. Players on your own network (192.168.x.x, 10.x.x.x, 172.16-31.x.x) are sent this address. Set it when the instance runs in a Docker container: otherwise they are sent the container's internal address and time out right after picking the shard. Use the LAN IP of the machine AMP runs on, for example 192.168.1.20. Without a container you can leave it empty.",
+        "Keywords": "lan,address,ip,docker,container,network,relay,timeout,shard",
+        "FieldName": "AMP_LanAddress",
+        "InputType": "text",
+        "IsFlagArgument": false,
+        "ParamFieldName": "AMP_LanAddress",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {},
+        "Placeholder": "192.168.1.20"
+    },
+    {
+        "DisplayName": "Address Rules",
+        "Category": "Memento Server:dns",
+        "Subcategory": "Server Options:tune:3",
+        "Description": "Advanced: pick the address by where the player connects from, for VPNs and tunnels. A comma separated list of client-network=address, checked in order before LAN Address. client-network is an IP, a CIDR range or * for everyone; address is an IP or a host name (looked up when the server starts). Example: 100.64.0.0/10=100.80.1.2 sends players on Tailscale to the server's Tailscale IP. For a port tunnel, map the address the tunnel arrives from to 127.0.0.1, so the player's client reconnects through its own end of the tunnel.",
+        "Keywords": "address,rules,vpn,tunnel,tailscale,relay,network,cidr",
+        "FieldName": "AMP_AddressRules",
+        "InputType": "text",
+        "IsFlagArgument": false,
+        "ParamFieldName": "AMP_AddressRules",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {},
+        "Placeholder": "100.64.0.0/10=100.80.1.2"
     },
     {
         "DisplayName": "Persistent Blackjack Tables",

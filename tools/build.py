@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 NAME = "ultima-memento"
 APP_CONFIG_ID = "d88f2737-58de-4e24-a6b4-2e176e3c7e6b"
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 MIN_AMP_VERSION = "2.7.2.0"
 UPSTREAM_REPO = "Jascen/ultima-memento"
 
@@ -207,7 +207,8 @@ DISPLAY_NAMES = {
 EXTRA_NOTES = {
     "S_EnableConsole": "Not needed for AMP: the AMP console already accepts save, shutdown, broadcast and online. "
                        "Turning this on switches to the game's own console instead, which the authors warn may crash the server.",
-    "S_Address": "Leave empty to let the server auto-detect it.",
+    "S_Address": "Sent to players connecting from the internet. Leave empty to let the server auto-detect it. "
+                 "Players on your own network get 'LAN Address' instead, when that is set.",
     "S_UnidentifiedItem_GuaranteedItemChecks": "Enter a comma separated list of skill levels, for example 0,30,60. Leave empty to turn the check off.",
 }
 
@@ -430,8 +431,31 @@ def amp_settings():
     ]
 
 
+def network_settings():
+    """Shard list address overrides, applied by AmpBridge.cs. Shown after S_AutoDetect."""
+    cat, sub = SECTION_UI["SYSTEM OPTIONS"]
+    return [
+        setting("LAN Address", cat, sub, "AMP_LanAddress", "text", "",
+                "After login, the UO client reconnects to the game server at the address the shard list gives it. "
+                "Players on your own network (192.168.x.x, 10.x.x.x, 172.16-31.x.x) are sent this address. "
+                "Set it when the instance runs in a Docker container: otherwise they are sent the container's "
+                "internal address and time out right after picking the shard. Use the LAN IP of the machine AMP "
+                "runs on, for example 192.168.1.20. Without a container you can leave it empty.",
+                "lan,address,ip,docker,container,network,relay,timeout,shard", Placeholder="192.168.1.20"),
+        setting("Address Rules", cat, sub, "AMP_AddressRules", "text", "",
+                "Advanced: pick the address by where the player connects from, for VPNs and tunnels. A comma separated "
+                "list of client-network=address, checked in order before LAN Address. client-network is an IP, a CIDR "
+                "range or * for everyone; address is an IP or a host name (looked up when the server starts). "
+                "Example: 100.64.0.0/10=100.80.1.2 sends players on Tailscale to the server's Tailscale IP. For a port "
+                "tunnel, map the address the tunnel arrives from to 127.0.0.1, so the player's client reconnects "
+                "through its own end of the tunnel.",
+                "address,rules,vpn,tunnel,tailscale,relay,network,cidr", Placeholder="100.64.0.0/10=100.80.1.2"),
+    ]
+
+
 def game_settings(fields):
     out = []
+    network_done = False
     for f in fields:
         if f["name"] in MANAGED:
             continue
@@ -468,6 +492,11 @@ def game_settings(fields):
         else:
             s = setting(name, category, subcategory, f["name"], "text", f["default"], desc, keywords)
         out.append(s)
+        if f["name"] == "S_AutoDetect":
+            out += network_settings()
+            network_done = True
+    if not network_done:
+        out += network_settings()
     return out
 
 
@@ -572,7 +601,8 @@ def start_stages(fields):
     for f in fields:
         values.append("%s=%s" % (f["name"], MANAGED.get(f["name"], "{{" + f["name"] + "}}")))
         defaults.append("%s=%s" % (f["name"], f["default"]))
-    runtime = "OwnerUsername={{AMP_OwnerUsername}}\nOwnerPassword={{AMP_OwnerPassword}}\n"
+    runtime = ("OwnerUsername={{AMP_OwnerUsername}}\nOwnerPassword={{AMP_OwnerPassword}}\n"
+               "LanAddress={{AMP_LanAddress}}\nAddressRules={{AMP_AddressRules}}\n")
     stages = helper_stages()
     stages += [
         stage("Write AMP Bridge Source", "All", "CreateFile", R + "amp/AmpBridge.cs", read_src("AmpBridge.cs"),
@@ -581,7 +611,7 @@ def start_stages(fields):
               OverwriteExistingFiles=True),
         stage("Write Template Defaults", "All", "CreateFile", R + "amp/template-defaults.kvp", "\n".join(defaults) + "\n",
               OverwriteExistingFiles=True),
-        stage("Write Owner Account Settings", "All", "CreateFile", R + "amp/runtime.kvp", runtime,
+        stage("Write Runtime Settings", "All", "CreateFile", R + "amp/runtime.kvp", runtime,
               OverwriteExistingFiles=True),
     ]
     pre = ("prestart --world {w} --exe {exe} --values {v} --defaults {d} --bridge {b} --manage {{{{AMP_ManageOverrides}}}}")

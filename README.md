@@ -143,6 +143,8 @@ It also:
 
 - prints the lines AMP uses for "server ready" and for the player list (join / leave)
 - applies **Owner Account Password**, and warns while `Admin` still has the default password
+- applies **LAN Address** and **Address Rules** to the shard list (see
+  [Connecting players](#connecting-players-lan-address-address-rules))
 - exits after a crash instead of starting a second, invisible copy of the server. CrashGuard still
   writes its report and a backup of the saves. Turn on AMP's restart-on-crash option if you want
   automatic restarts.
@@ -153,6 +155,49 @@ AMP backups send `save` first (the template's quiesce command), so a backup cont
 
 `S_EnableConsole` is not needed under AMP. If you turn it on, the game's own console takes over;
 it also understands `save` and `shutdown`, but its authors warn it may crash the server.
+
+## Connecting players (LAN Address, Address Rules)
+
+Logging in is a two-step connection. The client first talks to the login server on the game port.
+After you pick the shard, it disconnects and reconnects to the game server at the address in
+the shard list. If that address is wrong, login works but the client times out right after
+picking the shard.
+
+The address depends on where the player connects from. Settings are under
+**Memento Server → Server Options**.
+
+| Player connects from | Shard list sends them to |
+| --- | --- |
+| the server machine itself (127.0.0.1) | 127.0.0.1 |
+| your network (192.168.x.x, 10.x.x.x, 172.16–31.x.x) | **LAN Address**; if empty, the server's own address |
+| the internet | **Public Address** (`S_Address`); if empty, the auto-detected public IP |
+
+**Address Rules** are checked first, before the table above.
+
+**In a Docker container, set LAN Address.** The server's own address is then the container's
+internal one (172.17.x.x), which only the Docker host can reach. Use the LAN IP of the machine
+AMP runs on, for example `192.168.1.20`. Players from the internet still get the public address.
+
+**Address Rules** are for VPNs and tunnels: a comma separated list of `client-network=address`.
+`client-network` is an IP, a CIDR range or `*`; `address` is an IP or a host name (looked up at start).
+
+- `100.64.0.0/10=100.80.1.2` sends players on Tailscale to the server's Tailscale IP.
+- For a port tunnel (for example `ssh -L 2593:...:2593`, with the client connecting to
+  `127.0.0.1:2593`), map the address the tunnel's connections arrive from to `127.0.0.1`. The
+  player's client then reconnects through its own end of the tunnel. In a container, connections
+  from the Docker host itself usually arrive from the bridge gateway, e.g. `172.17.0.1=127.0.0.1`.
+
+Every login prints the address used, so you can see what a player was sent:
+
+```
+[AMP] Login from 192.168.1.37: the shard list sends them to 192.168.1.20:2593.
+```
+
+In a container, the server also warns once when it sends someone the container's internal address.
+
+If the player uses ClassicUO, setting `"ignore_relay_ip": true` in its `settings.json` makes the
+client reconnect to the address it logged in to, whatever the shard list says. That only fixes it
+for that one player.
 
 ## Linux
 
@@ -215,6 +260,10 @@ tag or branch, and `--settings path/to/Settings.cs` reads a local file. The scri
   fix it on the Configuration page.
 - **Script compile errors after an update**: if you set **Install Source** to source code, that
   branch may be broken upstream. Switch back to the latest release and update again.
+- **Login works, but the client times out after picking the shard**: the shard list sends the
+  client to an address it can't reach. In a Docker container, set **LAN Address**. See
+  [Connecting players](#connecting-players-lan-address-address-rules); the console's
+  `[AMP] Login from ...` line shows the address each player was sent.
 - **Port changes**: change the Game Port in the instance's network/port settings, not in a text box.
 - **No `[AMP]` lines in the console**: check that `World/Info/Scripts/AMP/AmpBridge.cs` exists.
   The pre-start stage installs it.
